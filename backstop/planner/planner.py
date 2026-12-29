@@ -42,7 +42,7 @@ def call_gemini(system_instruction: str, user_content: str) -> str:
     from google.genai import types
 
     client = genai.Client(api_key=gemini_key)
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
     config = types.GenerateContentConfig(
         system_instruction=system_instruction,

@@ -109,7 +109,7 @@ cp .env.example .env
 | `DRY_RUN` | `true` | When `true`, external Razorpay API debits are safely mocked with logged payloads. |
 | `DATABASE_URL` | `sqlite:///./data/backstop.db` | Database connection string (SQLite file or PostgreSQL). |
 | `GEMINI_API_KEY` | *(optional)* | Google Gemini API Key. If empty or quota-limited, system automatically utilizes deterministic heuristic fallback ladder. |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini foundation model identifier. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini foundation model identifier. |
 | `RAZORPAY_KEY_ID` | `rzp_test_placeholder_key_id` | Razorpay API key identifier. |
 | `RAZORPAY_KEY_SECRET` | `dummy_secret_key_placeholder` | Razorpay API secret key. |
 | `RAZORPAY_WEBHOOK_SECRET`| `dummy_webhook_secret_for_testing_only` | Secret key for verifying HMAC-SHA256 webhook signatures. |

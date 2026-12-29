@@ -41,7 +41,7 @@ def llm_classify_free_text(description: str | None) -> tuple[RootCause, float, l
             f"Description: {mask_identifiers(description)}\n"
             f"Respond with only the exact enum string."
         )
-        model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
         response = client.models.generate_content(model=model_name, contents=prompt)
         text = response.text.strip().lower()
         for cause in RootCause:
