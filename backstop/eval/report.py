@@ -6,7 +6,7 @@ from scipy import stats
 from sqlmodel import Session, SQLModel, create_engine
 
 from backstop.diagnose.classifier import classify
-from backstop.eval.baselines import run_do_nothing, run_retry_all_3x
+from backstop.eval.baselines import run_ceiling, run_do_nothing, run_retry_all_3x
 from backstop.eval.generator import generate
 from backstop.eval.simulator import SimulationMetrics, simulate_case_outcome
 from backstop.execute.executor import execute
@@ -117,6 +117,8 @@ def run_backstop_evaluation(cases: list[dict]) -> SimulationMetrics:
                 raw, chosen_action, root_cause, is_policy_compliant=is_compliant, policy_violations_count=0
             )
 
+            if not is_control:
+                metrics.treated_decisions.append((raw, chosen_action, root_cause, is_compliant))
             metrics.total_contacts_sent += contacts
             if recovered:
                 metrics.recovered_count += 1
@@ -140,20 +142,14 @@ def run_full_benchmark(n: int = 1000, seed: int = 20260901) -> dict:
     retry_all = run_retry_all_3x(cases)
     backstop = run_backstop_evaluation(cases)
 
-    # Control comparison for Backstop
-    control_rate = backstop.control_recovery_rate
-    treatment_rate = backstop.treatment_recovery_rate
+    # Every strategy sees the same cases with the same random draws, so the exact incremental
+    # revenue is the difference from doing nothing on those cases.
+    incremental_inr = max(0, backstop.gross_recovered_inr - do_nothing.gross_recovered_inr)
 
-    # Incremental revenue calculation: Treatment gross - expected baseline organic gross
-    expected_organic_in_treatment = backstop.treatment_cases * (backstop.control_recovered_paise / max(1, backstop.control_cases))
-    incremental_paise = max(0, backstop.treatment_recovered_paise - expected_organic_in_treatment)
-    incremental_inr = incremental_paise / 100.0
-
-    lift_stats = compute_incremental_lift(
-        treatment_recovered=backstop.treatment_recovered_count,
-        treatment_total=backstop.treatment_cases,
-        control_recovered=backstop.control_recovered_count,
-        control_total=backstop.control_cases,
+    # What a merchant could measure in production: treated cases against the 20% holdout.
+    lift_stats, retry_lift_stats = (
+        compute_incremental_lift(m.treatment_recovered_count, m.treatment_cases, m.control_recovered_count, m.control_cases)
+        for m in (backstop, retry_all)
     )
 
     return {
@@ -163,45 +159,87 @@ def run_full_benchmark(n: int = 1000, seed: int = 20260901) -> dict:
         "retry_all": retry_all,
         "backstop": backstop,
         "lift_stats": lift_stats,
+        "retry_lift_stats": retry_lift_stats,
         "incremental_inr": incremental_inr,
     }
 
 
-def generate_report_text(benchmark: dict) -> str:
-    """Format benchmark results into Markdown and ASCII evidence table."""
-    dn = benchmark["do_nothing"]
-    ra = benchmark["retry_all"]
-    bs = benchmark["backstop"]
-    ls = benchmark["lift_stats"]
-    inc_inr = benchmark["incremental_inr"]
+def run_sensitivity(cases: list[dict], backstop: SimulationMetrics) -> list[dict]:
+    """
+    Recovery rate on the treated cases as the assumed uplift shrinks from 100% to nothing.
+    Replays Backstop's recorded decisions, so the planner (and any paid Gemini call) runs only once.
+    """
+    decisions = backstop.treated_decisions
+    organic = run_do_nothing(cases).treatment_recovery_rate
+    return [
+        {
+            "uplift_scale": scale,
+            "do_nothing": organic,
+            "retry_all": run_retry_all_3x(cases, uplift_scale=scale).treatment_recovery_rate,
+            "retry_all_no_penalty": run_retry_all_3x(cases, uplift_scale=scale, violation_factor=1.0).treatment_recovery_rate,
+            "backstop": sum(simulate_case_outcome(*d, uplift_scale=scale)[0] for d in decisions) / max(1, len(decisions)),
+            "ceiling": run_ceiling(cases, uplift_scale=scale).treatment_recovery_rate,
+        }
+        for scale in (1.0, 0.5, 0.25, 0.0)
+    ]
 
-    report = []
-    report.append("=========================================================================================")
-    report.append("                    BACKSTOP REVENUE RECOVERY EVALUATION REPORT                  ")
-    report.append("                      Seeded Synthetic Benchmark (N=1,000, Seed=20260901)                 ")
-    report.append("=========================================================================================\n")
 
-    report.append("| Metric                             | Do nothing (Control) | Retry-all ×3 (Naive) | Backstop (Agent)     |")
-    report.append("|------------------------------------|----------------------|----------------------|----------------------|")
-    report.append(f"| Total Cases (80/20 Arm Split)      | {dn.total_cases:<20} | {ra.total_cases:<20} | {bs.total_cases:<20} |")
-    report.append(f"| Gross Recovered (₹)                | ₹{dn.gross_recovered_inr:>16,.2f} | ₹{ra.gross_recovered_inr:>16,.2f} | ₹{bs.gross_recovered_inr:>16,.2f} |")
-    report.append(f"| Incremental vs Control (₹)         | ₹{0:>16,.2f} | ₹{max(0, ra.gross_recovered_inr - dn.gross_recovered_inr):>16,.2f} | ₹{inc_inr:>16,.2f} |")
-    report.append(f"| Lift over Control (95% CI)         | {'—':<20} | {((ra.recovery_rate - dn.recovery_rate)*100):>+6.1f} pp             | {ls['lift_pp']:>+5.1f}% [{ls['ci_95_lower']:>+.1f}%, {ls['ci_95_upper']:>+.1f}%] |")
-    report.append(f"| Recovery Rate (Overall)            | {dn.recovery_rate*100:>18.1f}% | {ra.recovery_rate*100:>18.1f}% | {bs.recovery_rate*100:>18.1f}% |")
-    report.append(f"| Customer Contacts Sent             | {dn.total_contacts_sent:<20} | {ra.total_contacts_sent:<20} | {bs.total_contacts_sent:<20} |")
-    report.append(f"| Contacts per ₹1,000 Recovered      | {dn.contacts_per_thousand_inr:>19.2f}  | {ra.contacts_per_thousand_inr:>19.2f}  | {bs.contacts_per_thousand_inr:>19.2f}  |")
-    report.append(f"| Policy Violations                  | {dn.policy_violations:<20} | {ra.policy_violations:<20} | {bs.policy_violations:<20} |")
-    report.append(f"| Hard-stop Cases Auto-actioned      | {dn.hard_stops_auto_actioned:<20} | {ra.hard_stops_auto_actioned:<20} | {bs.hard_stops_auto_actioned:<20} |")
-    report.append(f"| Median Time to Recovery (Hours)    | {dn.median_recovery_time_hours:>18.1f}h | {ra.median_recovery_time_hours:>18.1f}h | {bs.median_recovery_time_hours:>18.1f}h |")
-    report.append("-----------------------------------------------------------------------------------------\n")
+def generate_report_text(benchmark: dict, sensitivity: list[dict]) -> str:
+    """Format benchmark results into the plain-text evidence file."""
+    dn, ra, bs = benchmark["do_nothing"], benchmark["retry_all"], benchmark["backstop"]
+    ls, rls = benchmark["lift_stats"], benchmark["retry_lift_stats"]
+    organic, ceiling = sensitivity[0]["do_nothing"], sensitivity[0]["ceiling"]
 
-    report.append("KEY STATISTICAL FINDINGS:")
-    report.append(f"1. Incremental Recovery: Backstop recovered ₹{inc_inr:,.2f} in incremental revenue over the organic control.")
-    report.append(f"2. Statistical Significance: Lift of {ls['lift_pp']}% (95% CI: [{ls['ci_95_lower']}%, {ls['ci_95_upper']}%], p-value = {ls['p_value']:.2e}).")
-    report.append(f"3. Contact Efficiency: Backstop sent {bs.total_contacts_sent} contacts vs {ra.total_contacts_sent} from Retry-All (a {(1 - bs.total_contacts_sent/max(1, ra.total_contacts_sent))*100:.1f}% reduction in customer spam).")
-    report.append(f"4. Compliance Cage Integrity: Exactly {bs.policy_violations} policy violations and {bs.hard_stops_auto_actioned} hard-stop auto-actions across the entire batch.")
+    def pct(x: float) -> str:
+        return f"{x * 100:.1f}%"
 
-    return "\n".join(report)
+    def holdout(x: dict) -> str:
+        return f"{x['lift_pp']:+.1f} pp [{x['ci_95_lower']:+.1f}, {x['ci_95_upper']:+.1f}]"
+
+    def row(label: str, *cells: object) -> str:
+        return f"| {label:<36} |" + "".join(f" {c!s:<24} |" for c in cells)
+
+    def same_case_lift(m: SimulationMetrics) -> str:
+        return f"{(m.treatment_recovery_rate - dn.treatment_recovery_rate) * 100:+.1f} pp"
+
+    lines = [
+        "BACKSTOP REVENUE RECOVERY EVALUATION",
+        f"Seeded synthetic benchmark (N={benchmark['n']:,}, seed={benchmark['seed']}), rule-based planner unless GEMINI_API_KEY is set",
+        "Recovery rates and uplifts are assumptions (backstop/eval/generator.py), not measurements of real payments.",
+        "",
+        row("Metric", "Do nothing", "Retry-all x3", "Backstop"),
+        "|" + "-" * 38 + ("|" + "-" * 26) * 3 + "|",
+        row("Cases (treated / holdout)", *(f"{m.treatment_cases} / {m.control_cases}" for m in (dn, ra, bs))),
+        row("Recovery rate, all cases", *(pct(m.recovery_rate) for m in (dn, ra, bs))),
+        row("Recovery rate, treated cases", *(pct(m.treatment_recovery_rate) for m in (dn, ra, bs))),
+        row("Lift over doing nothing, same cases", "-", same_case_lift(ra), same_case_lift(bs)),
+        row("Lift over the holdout (95% CI)", "-", holdout(rls), holdout(ls)),
+        row("Gross recovered", *(f"₹{m.gross_recovered_inr:,.2f}" for m in (dn, ra, bs))),
+        row("Incremental over doing nothing", "-", f"₹{ra.gross_recovered_inr - dn.gross_recovered_inr:,.2f}", f"₹{benchmark['incremental_inr']:,.2f}"),
+        row("Customer messages sent", *(f"{m.total_contacts_sent:,}" for m in (dn, ra, bs))),
+        row("Messages per ₹1,000 recovered", *(f"{m.contacts_per_thousand_inr:.2f}" for m in (dn, ra, bs))),
+        row("Policy violations", *(m.policy_violations for m in (dn, ra, bs))),
+        row("Hard-stop cases auto-actioned", *(m.hard_stops_auto_actioned for m in (dn, ra, bs))),
+        row("Median time to recovery", *(f"{m.median_recovery_time_hours:.1f}h" for m in (dn, ra, bs))),
+        "",
+        "HOW MUCH DEPENDS ON THE ASSUMED UPLIFT (recovery rate, treated cases)",
+        row("Uplift assumed", "Do nothing", "Retry-all x3", "Retry-all, no penalty*") + f" {'Backstop':<9} | {'Ceiling**':<9} |",
+        *(
+            row(f"{x['uplift_scale'] * 100:.0f}%", pct(x["do_nothing"]), pct(x["retry_all"]), pct(x["retry_all_no_penalty"]))
+            + f" {pct(x['backstop']):<9} | {pct(x['ceiling']):<9} |"
+            for x in sensitivity
+        ),
+        "*  The main run assumes a rule-breaking retry works 40% as often as doing nothing. This column removes that.",
+        "** Any action that would have worked for that case, ignoring every rule. No planner can beat it.",
+        "",
+        "READING THE RESULT",
+        f"1. Backstop gets {(bs.treatment_recovery_rate - organic) / (ceiling - organic) * 100:.0f}% of the gain that was possible over doing nothing.",
+        f"2. The holdout has only {bs.control_cases} cases and recovered less ({pct(bs.control_recovery_rate)}) than the treated cases would have",
+        f"   untouched ({pct(organic)}), so the holdout lift is optimistic. The same-case lift is the fairer number.",
+        f"3. Backstop sent {bs.total_contacts_sent:,} messages against {ra.total_contacts_sent:,}, {(1 - bs.total_contacts_sent / max(1, ra.total_contacts_sent)) * 100:.1f}% fewer.",
+        "4. If the actions had no real uplift, Backstop would only match doing nothing. A live A/B test has to settle that.",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 if __name__ == "__main__":
@@ -213,7 +251,7 @@ if __name__ == "__main__":
             pass
 
     benchmark = run_full_benchmark(1000, 20260901)
-    report_text = generate_report_text(benchmark)
+    report_text = generate_report_text(benchmark, run_sensitivity(generate(1000, 20260901), benchmark["backstop"]))
     try:
         print(report_text)
     except UnicodeEncodeError:

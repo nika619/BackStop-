@@ -25,6 +25,7 @@ class SimulationMetrics:
     policy_violations: int = 0
     hard_stops_auto_actioned: int = 0
     recovery_times_hours: list[float] = field(default_factory=list)
+    treated_decisions: list[tuple] = field(default_factory=list)  # (raw case, action, root cause, compliant)
 
     @property
     def recovery_rate(self) -> float:
@@ -63,9 +64,13 @@ def simulate_case_outcome(
     root_cause: RootCause,
     is_policy_compliant: bool,
     policy_violations_count: int = 0,
+    uplift_scale: float = 1.0,
+    violation_factor: float = 0.4,
 ) -> tuple[bool, int, float, int]:
     """
     Simulate the physical payment outcome.
+    uplift_scale shrinks the assumed uplift (0 = the right action helps nothing);
+    violation_factor is the assumed cost of a rule-breaking action (1 = no cost).
     Returns: (recovered: bool, recovered_paise: int, recovery_time_hours: float, contacts_sent: int)
     """
     pid = raw_case["payment_id"]
@@ -88,14 +93,14 @@ def simulate_case_outcome(
 
     # If action violated hard policies, recovery degrades or fails
     if not is_policy_compliant:
-        effective_prob = base_prob * 0.4
+        effective_prob = base_prob * violation_factor
         recovered = rng.random() < effective_prob
         return recovered, (amount_paise if recovered else 0), (rng.uniform(24.0, 120.0) if recovered else 0.0), contacts
 
     # Effective action matched to root cause
     correct_actions = CAUSE_TO_CANDIDATE_ACTIONS.get(root_cause, [])
     if chosen_action in correct_actions and chosen_action != Action.NO_ACTION:
-        uplift_mult = UPLIFT.get(root_cause.value, 1.5)
+        uplift_mult = 1 + (UPLIFT.get(root_cause.value, 1.5) - 1) * uplift_scale
         effective_prob = min(0.92, base_prob * uplift_mult)
         recovered = rng.random() < effective_prob
         rec_time = rng.uniform(1.5, 36.0) if recovered else 0.0

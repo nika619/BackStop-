@@ -3,6 +3,7 @@ import os
 
 from backstop.diagnose.taxonomy import REASON_MAP
 from backstop.models import PaymentEvent, RootCause
+from backstop.planner.redact import mask_identifiers
 
 logger = logging.getLogger(__name__)
 
@@ -37,10 +38,10 @@ def llm_classify_free_text(description: str | None) -> tuple[RootCause, float, l
             f"Classify this payment failure description into one of: "
             f"transient_infra, issuer_soft_decline, auth_abandoned, user_aborted, "
             f"instrument_terminal, rail_ineligible, risk_decline, merchant_config, mandate_failure, unknown.\n"
-            f"Description: {description}\n"
+            f"Description: {mask_identifiers(description)}\n"
             f"Respond with only the exact enum string."
         )
-        model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
         response = client.models.generate_content(model=model_name, contents=prompt)
         text = response.text.strip().lower()
         for cause in RootCause:

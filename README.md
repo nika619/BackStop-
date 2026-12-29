@@ -8,7 +8,7 @@
 [![Python Version](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.14-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110.0%2B-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/Console-React%2019%20%2B%20Vite%208-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
-[![Tests](https://img.shields.io/badge/Tests-82%2F82%20Passing%20(100%25)-brightgreen.svg?logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-105%2F105%20Passing%20(100%25)-brightgreen.svg?logo=pytest&logoColor=white)](tests/)
 [![RBI E-mandate Framework](https://img.shields.io/badge/Compliance-RBI%202026%20%7C%20TRAI-0A85EA.svg)](docs/POLICY.md)
 [![Audit Chain](https://img.shields.io/badge/Audit-SHA--256%20Hash%20Chain-8A2BE2.svg)](backstop/ledger/chain.py)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -43,18 +43,19 @@ In Indian digital commerce, payment failures represent a silent multi-crore marg
 
 **Backstop resolves this false dichotomy.** It intercepts payment failures from Razorpay webhooks in real time, deterministically maps failure taxonomy codes against 40+ known bank decline causes, cages all actions within 15 machine-executable statutory rules, uses **Google Gemini** as a constrained chooser over pre-approved action subsets, executes through a **5-Wall Gated Executor**, and immutably records every lifecycle transition into an append-only **SHA-256 cryptographic audit chain**.
 
-### Key Business & Technical Metrics (Seeded N=1,000 Benchmark)
+### Key Results (Seeded Synthetic Benchmark, N=1,000)
 
-| Key Metric | Naive Retry-All ×3 | Backstop Autonomous Engine ⚡ | Business Advantage |
-|---|---|---|---|
-| **Gross Revenue Recovered** | ₹12,95,854.00 | **₹19,38,767.00** | **+₹6,42,913.00 (+49.6%)** higher recovery |
-| **Incremental Margin over Control** | ₹1,22,984.00 | **₹11,33,609.11** | **9.2× higher incremental profit** |
-| **Causal Recovery Lift (95% CI)** | +1.7 pp | **+19.1% [+13.5%, +24.8%]** | Statistically significant ($p = 1.10 \times 10^{-7}$) |
-| **Customer Messages Dispatched** | 2,000 comms | **235 comms** | **88.2% reduction in customer spam** |
-| **Contacts per ₹1,000 Recovered** | 1.54 messages | **0.12 messages** | **12.8× higher communication efficiency** |
-| **Compliance & Policy Violations** | 690 violations | **0 violations** | **100% cage integrity held** |
-| **Hard-Stop Cases Auto-Actioned** | 42 breaches | **0 breaches** | **100% AML/risk cases escalated to human** |
-| **Median Time to Recovery** | 28.1 hours | **20.9 hours** | **25.6% faster lifecycle resolution** |
+> Simulated payments with **assumed** recovery rates and uplifts, run with the rule-based planner (no Gemini calls). Section 5 explains what could inflate these numbers.
+
+| Metric | Do Nothing | Retry-All ×3 | Backstop | Best Possible |
+|---|---|---|---|---|
+| **Recovery rate, 810 treated cases** | 16.7% | 18.8% | **31.2%** | 34.0% |
+| **Recovery rate, all 1,000 (20% held out)** | 15.8% | 17.5% | **27.6%** | — |
+| **Incremental revenue over doing nothing** | — | ₹1,22,984 | **₹7,65,897** | — |
+| **Customer messages** | 0 | 1,620 | **235** (85.5% fewer) | — |
+| **Policy violations** | 0 | 554 | **0** | — |
+| **Risk-declined cases auto-actioned** | 0 | 36 | **0** | — |
+| **Median time to recovery** | 52.4 h | 28.1 h | **20.9 h** | — |
 
 ---
 
@@ -109,7 +110,7 @@ cp .env.example .env
 | `DRY_RUN` | `true` | When `true`, external Razorpay API debits are safely mocked with logged payloads. |
 | `DATABASE_URL` | `sqlite:///./data/backstop.db` | Database connection string (SQLite file or PostgreSQL). |
 | `GEMINI_API_KEY` | *(optional)* | Google Gemini API Key. If empty or quota-limited, system automatically utilizes deterministic heuristic fallback ladder. |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini foundation model identifier. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini foundation model identifier. |
 | `RAZORPAY_KEY_ID` | `rzp_test_placeholder_key_id` | Razorpay API key identifier. |
 | `RAZORPAY_KEY_SECRET` | `dummy_secret_key_placeholder` | Razorpay API secret key. |
 | `RAZORPAY_WEBHOOK_SECRET`| `dummy_webhook_secret_for_testing_only` | Secret key for verifying HMAC-SHA256 webhook signatures. |
@@ -149,7 +150,7 @@ python run.py
 
 ```bash
 make setup    # Installs Python and Node dependencies
-make test     # Runs all 82 unit, chaos, and integration tests
+make test     # Runs all 105 unit, chaos, and integration tests
 make eval     # Runs the 1,000-case statistical benchmark and generates artifacts
 make demo     # Single-command launcher (seeds DB, runs backend and frontend)
 make start    # Starts the application
@@ -179,7 +180,7 @@ npm run dev
 
 ### 2.4 Verifying the Local Installation
 
-#### 1. Execute the Automated Test Suite (82/82 Passing)
+#### 1. Execute the Automated Test Suite (105/105 Passing)
 
 Run the comprehensive test suite verifying compliance, chaos scenarios, prompt injection defense, bank outage telemetry, and idempotency:
 
@@ -189,7 +190,7 @@ python -m pytest -v --cov=backstop
 
 #### 2. Reproduce the 1,000-Case Empirical Benchmark
 
-Execute the reproducible synthetic benchmark with causal 80/20 A/B split:
+Execute the reproducible synthetic benchmark with an 80/20 treated/holdout split:
 
 ```bash
 python -m backstop.eval.report
@@ -283,7 +284,7 @@ Backstop follows an immutable architectural tenet designed for mission-critical 
                                              ▼
                                   DATA REDACTION LAYER (DPDP 2023)
                       ┌──────────────────────────────────────────────┐
-                      │  • Strips customer PII (Name, Phone, Email)  │
+                      │  • Masks phones, emails, UPI, cards, PAN     │
                       │  • Discretizes amounts to non-invertible bands│
                       │  • Untrusted free text wrapped in XML cages  │
                       └──────────────────────┬───────────────────────┘
@@ -369,37 +370,54 @@ Backstop is validated on a 1,000-case seeded synthetic benchmark (`seed = 202609
 
 To eliminate selection bias, Backstop incorporates a **held-out 20% control arm** within its own evaluation stream, alongside independent full-corpus simulations of **Do Nothing** and **Naive Retry-All ×3**.
 
-### Benchmark Comparison Matrix
+### Results
+
+Output of `python -m backstop.eval.report`, saved in [`docs/evidence/eval_run.txt`](docs/evidence/eval_run.txt) and checked by `tests/test_benchmark.py`:
 
 ```
-=============================================================================================================
-                                     EMPIRICAL BENCHMARK EVALUATION (N=1,000)
-=============================================================================================================
-Metric                                  Do Nothing (Control)      Retry-All ×3 (Naive)     Backstop (Agent) ⚡
--------------------------------------------------------------------------------------------------------------
-Total Corpus Cases                      1,000                     1,000                    1,000
-Backstop Arm Split                      —                         —                        810 treat / 190 ctrl
-Gross Revenue Recovered                 ₹11,72,870.00             ₹12,95,854.00            ₹19,38,767.00
-Net Incremental Margin over Baseline    ₹0.00                     ₹1,22,984.00             ₹11,33,609.11
-Causal Recovery Lift (95% CI)           Baseline                  +1.7 pp                  +19.1% [+13.5%, +24.8%]
-Overall Recovery Rate                   15.8%                     17.5%                    27.6%
-Customer Contacts Dispatched            0 messages                2,000 messages           235 messages
-Anti-Spam Contact Reduction             Baseline                  0.0%                     88.2% reduction
-Contacts per ₹1,000 Recovered           0.00                      1.54                     0.12 (12.8× more efficient)
-Policy Violations Recorded              0                         690 violations           0 (Cage Held Flawlessly)
-Hard-Stop AML Cases Auto-Actioned       0                         42 breaches              0 (100% Escrowed to Human)
-Median Time to Recovery                 52.4 hours                28.1 hours               20.9 hours
-=============================================================================================================
-Statistical Significance: Two-proportion z-score = 5.308, p-value = 1.10 × 10⁻⁷. 
-Reproducible Artifact: docs/evidence/eval_run.txt
+BACKSTOP REVENUE RECOVERY EVALUATION
+Seeded synthetic benchmark (N=1,000, seed=20260901), rule-based planner unless GEMINI_API_KEY is set
+Recovery rates and uplifts are assumptions (backstop/eval/generator.py), not measurements of real payments.
+
+| Metric                               | Do nothing               | Retry-all x3             | Backstop                 |
+|--------------------------------------|--------------------------|--------------------------|--------------------------|
+| Cases (treated / holdout)            | 810 / 190                | 810 / 190                | 810 / 190                |
+| Recovery rate, all cases             | 15.8%                    | 17.5%                    | 27.6%                    |
+| Recovery rate, treated cases         | 16.7%                    | 18.8%                    | 31.2%                    |
+| Lift over doing nothing, same cases  | -                        | +2.1 pp                  | +14.6 pp                 |
+| Lift over the holdout (95% CI)       | -                        | +6.7 pp [+1.3, +12.0]    | +19.1 pp [+13.5, +24.8]  |
+| Gross recovered                      | ₹1,172,870.00            | ₹1,295,854.00            | ₹1,938,767.00            |
+| Incremental over doing nothing       | -                        | ₹122,984.00              | ₹765,897.00              |
+| Customer messages sent               | 0                        | 1,620                    | 235                      |
+| Messages per ₹1,000 recovered        | 0.00                     | 1.25                     | 0.12                     |
+| Policy violations                    | 0                        | 554                      | 0                        |
+| Hard-stop cases auto-actioned        | 0                        | 36                       | 0                        |
+| Median time to recovery              | 52.4h                    | 28.1h                    | 20.9h                    |
+
+HOW MUCH DEPENDS ON THE ASSUMED UPLIFT (recovery rate, treated cases)
+| Uplift assumed                       | Do nothing               | Retry-all x3             | Retry-all, no penalty*   | Backstop  | Ceiling** |
+| 100%                                 | 16.7%                    | 18.8%                    | 23.1%                    | 31.2%     | 34.0%     |
+| 50%                                  | 16.7%                    | 15.9%                    | 20.2%                    | 24.3%     | 25.8%     |
+| 25%                                  | 16.7%                    | 14.3%                    | 18.6%                    | 21.0%     | 21.6%     |
+| 0%                                   | 16.7%                    | 11.7%                    | 16.0%                    | 16.7%     | 16.7%     |
+*  The main run assumes a rule-breaking retry works 40% as often as doing nothing. This column removes that.
+** Any action that would have worked for that case, ignoring every rule. No planner can beat it.
+
+READING THE RESULT
+1. Backstop gets 84% of the gain that was possible over doing nothing.
+2. The holdout has only 190 cases and recovered less (12.1%) than the treated cases would have
+   untouched (16.7%), so the holdout lift is optimistic. The same-case lift is the fairer number.
+3. Backstop sent 235 messages against 1,620, 85.5% fewer.
+4. If the actions had no real uplift, Backstop would only match doing nothing. A live A/B test has to settle that.
 ```
 
-### Statistical Analysis & Key Insights
+### Why This Number Is Not the Whole Story
 
-1. **Massive Incremental Margin:** Backstop extracts **₹11,33,609.11** in net new incremental revenue above the organic recovery baseline, outperforming naive retries by over 9.2×.
-2. **Statistically Significant Causal Lift:** The two-proportion z-test confirms a lift of **+19.1%** with a 95% confidence interval of `[+13.5%, +24.8%]` ($p = 1.10 \times 10^{-7}$), proving the lift is strictly causal and not stochastic noise.
-3. **88.2% Contact Spam Elimination:** Naive retries send 2,000 spam communications across 1,000 cases. Backstop dispatches only 235 targeted nudges, recovering 49.6% more gross money while preserving customer goodwill and avoiding TRAI carrier penalties.
-4. **Zero Regulatory Breaches:** The deterministic compliance cage blocked all 690 illegal actions that naive systems executed, maintaining a 0-violation record across all 15 rules.
+- **The uplift is assumed.** The simulator says how much the right action helps for each failure cause (`UPLIFT` in `backstop/eval/generator.py`). At half that uplift Backstop recovers 24.3% against 16.7% for doing nothing; at zero uplift it gains nothing.
+- **The policy engine and the simulator share one cause-to-action table**, so Backstop only picks from actions the simulator rewards. What the benchmark tests is the policy cage, the execution path and message efficiency, not whether that table is right about real customers.
+- **The naive baseline carries an assumed penalty**: a rule-breaking retry works 40% as often as doing nothing. Without it, retry-all reaches 23.1%, still behind Backstop's 31.2%. Its three retries are modelled as one outcome.
+- **The holdout lift (+19.1 pp) is optimistic.** The 190 held-out cases happened to recover less than average. The same-case lift, +14.6 pp, is the fairer number.
+- **Next step for a real claim:** an A/B test on live failed payments, using the same 80/20 split.
 
 ---
 
@@ -451,9 +469,9 @@ Backstop 2.0 introduces production-grade distributed architecture patterns:
 - Full support for `X-Razorpay-Idempotency-Header` to guarantee bank-level idempotency.
 
 ### 5. DPDP Act 2023 Redaction Layer & Prompt Injection Defense
-- Strips customer names, phone numbers, and email addresses before assembling context for the LLM planner.
-- Discretizes transaction amounts into coarse non-invertible brackets (`< ₹500`, `₹500–₹2,000`, `₹2,000–₹10,000`, `> ₹10,000`).
-- Untrusted user notes are encapsulated inside `<untrusted>` XML fencing, preventing jailbreak attacks and instruction overrides (validated in `tests/test_prompt_injection.py`).
+- Sends structured fields only, plus the customer note with emails, UPI IDs, PANs and numbers of 8 or more digits (phone, card, Aadhaar, account) masked. Names, addresses and spelled-out digits in a note are **not** detected.
+- Discretizes transaction amounts into coarse non-invertible brackets (`< ₹500`, `₹500–₹1,000`, `₹1,000–₹5,000`, `₹5,000–₹15,000`, `> ₹15,000`).
+- Untrusted user notes are encapsulated inside `<untrusted>` XML fencing that a note cannot close early; whatever the model answers, only a permitted action is accepted (validated in `tests/test_prompt_injection.py`).
 
 ---
 
@@ -503,7 +521,7 @@ FastAPI serves the Backstop REST API at `http://localhost:8000`. Full OpenAPI / 
 
 ## 10. Testing & Chaos Engineering Playbook
 
-Backstop maintains an exhaustive test suite of **82 automated tests** covering unit, integration, chaos, and security vectors:
+Backstop maintains an exhaustive test suite of **105 automated tests** covering unit, integration, chaos, and security vectors:
 
 ```bash
 # Run all tests with coverage report
@@ -646,7 +664,7 @@ BackStop-/
 │   └── evidence/
 │       └── eval_run.txt          # Reproducible evaluation run output
 │
-└── tests/                        # 82 Automated Unit & Chaos Tests
+└── tests/                        # 105 Automated Unit & Chaos Tests
 ```
 
 ---

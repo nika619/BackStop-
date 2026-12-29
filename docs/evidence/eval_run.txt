@@ -1,24 +1,34 @@
-=========================================================================================
-                    BACKSTOP REVENUE RECOVERY EVALUATION REPORT                  
-                      Seeded Synthetic Benchmark (N=1,000, Seed=20260901)                 
-=========================================================================================
+BACKSTOP REVENUE RECOVERY EVALUATION
+Seeded synthetic benchmark (N=1,000, seed=20260901), rule-based planner unless GEMINI_API_KEY is set
+Recovery rates and uplifts are assumptions (backstop/eval/generator.py), not measurements of real payments.
 
-| Metric                             | Do nothing (Control) | Retry-all ×3 (Naive) | Backstop (Agent)     |
-|------------------------------------|----------------------|----------------------|----------------------|
-| Total Cases (80/20 Arm Split)      | 1000                 | 1000                 | 1000                 |
-| Gross Recovered (₹)                | ₹    1,172,870.00 | ₹    1,295,854.00 | ₹    1,938,767.00 |
-| Incremental vs Control (₹)         | ₹            0.00 | ₹      122,984.00 | ₹    1,133,609.11 |
-| Lift over Control (95% CI)         | —                    |   +1.7 pp             | +19.1% [+13.5%, +24.8%] |
-| Recovery Rate (Overall)            |               15.8% |               17.5% |               27.6% |
-| Customer Contacts Sent             | 0                    | 2000                 | 235                  |
-| Contacts per ₹1,000 Recovered      |                0.00  |                1.54  |                0.12  |
-| Policy Violations                  | 0                    | 690                  | 0                    |
-| Hard-stop Cases Auto-actioned      | 0                    | 42                   | 0                    |
-| Median Time to Recovery (Hours)    |               52.4h |               28.1h |               20.9h |
------------------------------------------------------------------------------------------
+| Metric                               | Do nothing               | Retry-all x3             | Backstop                 |
+|--------------------------------------|--------------------------|--------------------------|--------------------------|
+| Cases (treated / holdout)            | 810 / 190                | 810 / 190                | 810 / 190                |
+| Recovery rate, all cases             | 15.8%                    | 17.5%                    | 27.6%                    |
+| Recovery rate, treated cases         | 16.7%                    | 18.8%                    | 31.2%                    |
+| Lift over doing nothing, same cases  | -                        | +2.1 pp                  | +14.6 pp                 |
+| Lift over the holdout (95% CI)       | -                        | +6.7 pp [+1.3, +12.0]    | +19.1 pp [+13.5, +24.8]  |
+| Gross recovered                      | ₹1,172,870.00            | ₹1,295,854.00            | ₹1,938,767.00            |
+| Incremental over doing nothing       | -                        | ₹122,984.00              | ₹765,897.00              |
+| Customer messages sent               | 0                        | 1,620                    | 235                      |
+| Messages per ₹1,000 recovered        | 0.00                     | 1.25                     | 0.12                     |
+| Policy violations                    | 0                        | 554                      | 0                        |
+| Hard-stop cases auto-actioned        | 0                        | 36                       | 0                        |
+| Median time to recovery              | 52.4h                    | 28.1h                    | 20.9h                    |
 
-KEY STATISTICAL FINDINGS:
-1. Incremental Recovery: Backstop recovered ₹1,133,609.11 in incremental revenue over the organic control.
-2. Statistical Significance: Lift of 19.13% (95% CI: [13.5%, 24.76%], p-value = 1.10e-07).
-3. Contact Efficiency: Backstop sent 235 contacts vs 2000 from Retry-All (a 88.2% reduction in customer spam).
-4. Compliance Cage Integrity: Exactly 0 policy violations and 0 hard-stop auto-actions across the entire batch.
+HOW MUCH DEPENDS ON THE ASSUMED UPLIFT (recovery rate, treated cases)
+| Uplift assumed                       | Do nothing               | Retry-all x3             | Retry-all, no penalty*   | Backstop  | Ceiling** |
+| 100%                                 | 16.7%                    | 18.8%                    | 23.1%                    | 31.2%     | 34.0%     |
+| 50%                                  | 16.7%                    | 15.9%                    | 20.2%                    | 24.3%     | 25.8%     |
+| 25%                                  | 16.7%                    | 14.3%                    | 18.6%                    | 21.0%     | 21.6%     |
+| 0%                                   | 16.7%                    | 11.7%                    | 16.0%                    | 16.7%     | 16.7%     |
+*  The main run assumes a rule-breaking retry works 40% as often as doing nothing. This column removes that.
+** Any action that would have worked for that case, ignoring every rule. No planner can beat it.
+
+READING THE RESULT
+1. Backstop gets 84% of the gain that was possible over doing nothing.
+2. The holdout has only 190 cases and recovered less (12.1%) than the treated cases would have
+   untouched (16.7%), so the holdout lift is optimistic. The same-case lift is the fairer number.
+3. Backstop sent 235 messages against 1,620, 85.5% fewer.
+4. If the actions had no real uplift, Backstop would only match doing nothing. A live A/B test has to settle that.

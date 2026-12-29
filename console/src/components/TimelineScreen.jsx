@@ -268,7 +268,7 @@ export default function TimelineScreen({ cases, selectedCaseId, onSelectCase, on
                 </div>
                 
                 <p className="text-xs text-slate-400 mt-2">
-                  PII stripped: Model received discrete amount band (<span className="text-cyan-300 font-mono">{timelineData.timeline[3]?.details?.redacted_payload?.amount_band}</span>) and permitted action enum.
+                  Identifiers masked: model received discrete amount band (<span className="text-cyan-300 font-mono">{timelineData.timeline[3]?.details?.redacted_payload?.amount_band}</span>) and permitted action enum.
                 </p>
 
                 <div className="mt-2.5 p-2.5 rounded bg-[#07090E] border border-[#1F2839] text-xs font-mono text-slate-300">

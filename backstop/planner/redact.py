@@ -1,6 +1,28 @@
+import re
+import unicodedata
 from datetime import datetime, timezone
 
 from backstop.models import Action, Case, PaymentEvent
+
+
+_IDENTIFIERS = (
+    (re.compile(r"\S+@\S+"), "[email or UPI ID]"),
+    (re.compile(r"\b[A-Z]{5}\s?\d{4}\s?[A-Z]\b", re.IGNORECASE), "[PAN]"),
+    # 8+ digits, separators allowed: phone, card, Aadhaar and account numbers
+    (re.compile(r"\+?\d(?:[\s().\-/_]*\d){7,}"), "[number]"),
+)
+
+
+def mask_identifiers(text: str) -> str:
+    """
+    Mask emails, UPI IDs, PANs and long numbers in free text before it reaches the model.
+    shortcut: patterns cannot catch names, addresses or spelled-out digits; stop sending
+    free text (or add entity recognition) if that is required.
+    """
+    text = unicodedata.normalize("NFKC", text)  # full-width digits and @ become plain ones
+    for pattern, label in _IDENTIFIERS:
+        text = pattern.sub(label, text)
+    return text
 
 
 def get_amount_band(amount_paise: int) -> str:
@@ -36,13 +58,15 @@ def hours_since(failed_at: datetime | str | None) -> float:
 def redact(case: Case, event: PaymentEvent, permitted: frozenset[Action]) -> dict:
     """
     DPDP Act 2023 compliant data minimisation.
-    The model receives purely structured behavioral signals and permitted actions.
-    Never receives raw PII (names, phones, emails, card numbers, or customer notes).
+    The model receives structured behavioral signals, permitted actions and, if there is one,
+    the customer note with identifiers masked (see mask_identifiers for what that misses).
     """
     sanitized_notes = ""
     if case.notes:
-        # Wrap untrusted customer notes in strict delimiter tags
-        sanitized_notes = f"<untrusted>{case.notes[:200]}</untrusted>"
+        # Mask before cutting, so a number split at the limit cannot slip through. Angle brackets
+        # go too, so a note cannot close the <untrusted> tag early.
+        note = mask_identifiers(case.notes).replace("<", "(").replace(">", ")")
+        sanitized_notes = f"<untrusted>{note[:200]}</untrusted>"
 
     return {
         "case_id": case.id,

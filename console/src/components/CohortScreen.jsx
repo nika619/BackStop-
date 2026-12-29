@@ -115,7 +115,7 @@ function KpiCard({ label, value, sub, accent, Icon }) {
 
 export default function CohortScreen({ benchmark, onRefreshBenchmark, loading }) {
   const bs = benchmark?.metrics?.backstop || {
-    gross_recovered_inr: 1938767, incremental_inr: 1133609.11,
+    gross_recovered_inr: 1938767, incremental_inr: 765897,
     recovery_rate: 0.276, contacts_sent: 235,
     contacts_per_thousand_inr: 0.12, policy_violations: 0,
     hard_stops_auto_actioned: 0, median_recovery_time_hours: 20.9,
@@ -128,19 +128,23 @@ export default function CohortScreen({ benchmark, onRefreshBenchmark, loading })
   };
   const ra = benchmark?.metrics?.retry_all || {
     gross_recovered_inr: 1295854, recovery_rate: 0.175,
-    contacts_sent: 2000, contacts_per_thousand_inr: 1.54,
-    policy_violations: 690, hard_stops_auto_actioned: 42,
+    contacts_sent: 1620, contacts_per_thousand_inr: 1.25,
+    policy_violations: 554, hard_stops_auto_actioned: 36,
     median_recovery_time_hours: 28.1,
   };
   const lift = benchmark?.lift_stats || { lift_pp: 19.1, ci_95_lower: 13.5, ci_95_upper: 24.8, p_value: 1.1e-7 };
+  const raLift = benchmark?.retry_lift_stats || { lift_pp: 6.7, ci_95_lower: 1.3, ci_95_upper: 12.0 };
+  const overDoingNothing = (m) => `+${((m.recovery_rate - dn.recovery_rate) * 100).toFixed(1)} pp`;
+  const vsHoldout = (l) => `+${l.lift_pp} pp [${l.ci_95_lower}, ${l.ci_95_upper}]`;
   const spamCut = ((1 - bs.contacts_sent / Math.max(1, ra.contacts_sent)) * 100).toFixed(0);
 
   const fmt = (n, dec = 0) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
   const rows = [
     { label: 'Gross Recovered (₹)',          dn: fmt(dn.gross_recovered_inr, 2), ra: fmt(ra.gross_recovered_inr, 2), bs: fmt(bs.gross_recovered_inr, 2) },
-    { label: 'Incremental vs Control (₹)',    dn: '₹0.00',                         ra: fmt(Math.max(0, ra.gross_recovered_inr - dn.gross_recovered_inr), 2), bs: fmt(bs.incremental_inr, 2), highlightRow: true },
-    { label: 'Incremental Lift (95% CI)',     dn: '— Baseline',                    ra: '+1.7 pp', bs: `+${lift.lift_pp}% [${lift.ci_95_lower}–${lift.ci_95_upper}%]` },
+    { label: 'Incremental vs Doing Nothing', dn: '₹0.00',                         ra: fmt(Math.max(0, ra.gross_recovered_inr - dn.gross_recovered_inr), 2), bs: fmt(bs.incremental_inr, 2), highlightRow: true },
+    { label: 'Lift vs Doing Nothing',         dn: '— Baseline',                    ra: overDoingNothing(ra), bs: overDoingNothing(bs) },
+    { label: 'Lift vs Holdout (95% CI)',      dn: '— Baseline',                    ra: vsHoldout(raLift), bs: vsHoldout(lift) },
     { label: 'Overall Recovery Rate',         dn: (dn.recovery_rate*100).toFixed(1)+'%', ra: (ra.recovery_rate*100).toFixed(1)+'%', bs: (bs.recovery_rate*100).toFixed(1)+'%' },
     { label: 'Customer Contacts Sent',        dn: '0', ra: `${ra.contacts_sent.toLocaleString()} ↑`, bs: `${bs.contacts_sent} (−${spamCut}%)` },
     { label: 'Contacts / ₹1K Recovered',     dn: '0.00', ra: ra.contacts_per_thousand_inr.toFixed(2), bs: bs.contacts_per_thousand_inr.toFixed(2) },
@@ -167,7 +171,7 @@ export default function CohortScreen({ benchmark, onRefreshBenchmark, loading })
               AI Recovery vs Control Arm
             </h2>
             <p style={{ marginTop: 6, fontFamily: 'Sora, sans-serif', fontSize: 12, color: 'rgba(255,255,255,0.35)', maxWidth: 560, lineHeight: 1.6 }}>
-              Backstop isolates causal recovery lift against a held-out do-nothing control group, operating within hard RBI 2026 &amp; TRAI policy boundaries.
+              Simulated payments with assumed recovery rates: Backstop against doing nothing and blind retries, operating within hard RBI 2026 &amp; TRAI policy boundaries.
             </p>
           </div>
           <button onClick={onRefreshBenchmark} disabled={loading} className="btn-secondary" style={{ flexShrink: 0, marginTop: 4 }}>
@@ -179,9 +183,9 @@ export default function CohortScreen({ benchmark, onRefreshBenchmark, loading })
 
       {/* ── KPI Cards ── */}
       <div style={S.kpiGrid}>
-        <KpiCard label="Incremental Lift" value={fmt(bs.incremental_inr)} sub={`+${lift.lift_pp}% vs Control  [${lift.ci_95_lower}%, ${lift.ci_95_upper}% CI]`} accent="#2B78FF" Icon={TrendingUp} />
+        <KpiCard label="Incremental Lift" value={fmt(bs.incremental_inr)} sub={`${overDoingNothing(bs)} recovery vs doing nothing`} accent="#2B78FF" Icon={TrendingUp} />
         <KpiCard label="Gross Recovered" value={fmt(bs.gross_recovered_inr)} sub={`${(bs.recovery_rate*100).toFixed(1)}% overall recovery rate`} accent="#00D68F" Icon={ArrowUpRight} />
-        <KpiCard label="Spam Reduction" value={`${spamCut}% less`} sub={`${bs.contacts_sent} contacts vs 2,000 naive`} accent="#8B5FFF" Icon={Users} />
+        <KpiCard label="Spam Reduction" value={`${spamCut}% less`} sub={`${bs.contacts_sent} contacts vs ${ra.contacts_sent.toLocaleString()} naive`} accent="#8B5FFF" Icon={Users} />
         <KpiCard label="Policy Violations" value="0 Clean" sub={`Hard-stops auto-actioned: 0`} accent="#00D68F" Icon={Shield} />
       </div>
 

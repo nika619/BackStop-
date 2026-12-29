@@ -49,7 +49,7 @@ Backstop establishes the competent middle path:
                                      │  PERMITTED_ACTIONS ⊆ ALL_ACTIONS
                     ┌────────────────▼─────────────────────────┐
                     │  4. DATA REDACTION LAYER (DPDP Act 2023) │
-                    │  Strips PII (Names, Phones, Emails)      │
+                    │  Masks phones, emails, UPI, cards, PAN   │
                     │  Discretizes amounts to bands (<₹500...) │
                     │  Fences untrusted notes in <untrusted>   │
                     └────────────────┬─────────────────────────┘

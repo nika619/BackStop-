@@ -152,6 +152,7 @@ def get_benchmark(recompute: bool = False):
             "seed": benchmark_data["seed"],
             "incremental_inr": benchmark_data["incremental_inr"],
             "lift_stats": benchmark_data["lift_stats"],
+            "retry_lift_stats": benchmark_data["retry_lift_stats"],
             "metrics": {
                 "do_nothing": {
                     "strategy": "Do nothing (Control)",
