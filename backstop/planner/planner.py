@@ -94,8 +94,8 @@ def plan(case: Case, event: PaymentEvent, permitted: frozenset[Action]) -> tuple
     Plan the next recovery action.
     1. Redacts PII from case & event.
     2. Calls Google Gemini API with schema validation.
-    3. Retries once if invalid.
-    4. Falls back monotonically to safest(permitted).
+    3. Asks once more if the output is invalid, then takes safest(permitted).
+    4. If Gemini cannot be reached at all, uses the deterministic planner instead.
     """
     global GEMINI_CIRCUIT_BROKEN_UNTIL
     if not permitted:
@@ -114,8 +114,9 @@ def plan(case: Case, event: PaymentEvent, permitted: frozenset[Action]) -> tuple
     for attempt in range(2):
         try:
             raw_response = call_gemini(SYSTEM_PROMPT, payload_str)
-            clean_json = strip_fences(raw_response)
-            data = json.loads(clean_json)
+            data = json.loads(strip_fences(raw_response or ""))
+            if not isinstance(data, dict):
+                raise ValueError("Model output is not a JSON object")
 
             action_str = data.get("action")
             action = Action(action_str)
@@ -125,13 +126,16 @@ def plan(case: Case, event: PaymentEvent, permitted: frozenset[Action]) -> tuple
 
             return action, data
 
+        except ValueError as e:
+            logger.warning(f"Planner attempt #{attempt + 1} gave invalid output: {e}")
+
         except Exception as e:
             err_msg = str(e)
             if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg:
                 GEMINI_CIRCUIT_BROKEN_UNTIL = time.time() + 60.0
                 logger.warning("Gemini quota exhausted (429). Circuit open for 60s, switching to heuristic planner.")
             else:
-                logger.warning(f"Planner attempt #{attempt + 1} failed: {e}")
+                logger.warning(f"Gemini call failed, using the heuristic planner: {e}")
             return heuristic_plan(case, permitted)
 
     safe_choice = safest(permitted)
