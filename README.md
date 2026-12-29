@@ -283,7 +283,7 @@ Backstop follows an immutable architectural tenet designed for mission-critical 
                                              ▼
                                   DATA REDACTION LAYER (DPDP 2023)
                       ┌──────────────────────────────────────────────┐
-                      │  • Strips customer PII (Name, Phone, Email)  │
+                      │  • Masks phones, emails, UPI, cards, PAN     │
                       │  • Discretizes amounts to non-invertible bands│
                       │  • Untrusted free text wrapped in XML cages  │
                       └──────────────────────┬───────────────────────┘
@@ -451,9 +451,9 @@ Backstop 2.0 introduces production-grade distributed architecture patterns:
 - Full support for `X-Razorpay-Idempotency-Header` to guarantee bank-level idempotency.
 
 ### 5. DPDP Act 2023 Redaction Layer & Prompt Injection Defense
-- Strips customer names, phone numbers, and email addresses before assembling context for the LLM planner.
-- Discretizes transaction amounts into coarse non-invertible brackets (`< ₹500`, `₹500–₹2,000`, `₹2,000–₹10,000`, `> ₹10,000`).
-- Untrusted user notes are encapsulated inside `<untrusted>` XML fencing, preventing jailbreak attacks and instruction overrides (validated in `tests/test_prompt_injection.py`).
+- Sends structured fields only, plus the customer note with emails, UPI IDs, PANs and numbers of 8 or more digits (phone, card, Aadhaar, account) masked. Names, addresses and spelled-out digits in a note are **not** detected.
+- Discretizes transaction amounts into coarse non-invertible brackets (`< ₹500`, `₹500–₹1,000`, `₹1,000–₹5,000`, `₹5,000–₹15,000`, `> ₹15,000`).
+- Untrusted user notes are encapsulated inside `<untrusted>` XML fencing that a note cannot close early; whatever the model answers, only a permitted action is accepted (validated in `tests/test_prompt_injection.py`).
 
 ---
 

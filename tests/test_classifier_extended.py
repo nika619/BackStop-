@@ -133,3 +133,23 @@ def test_free_text_unrecognised_returns_unknown(monkeypatch):
     cause, confidence, _ = llm_classify_free_text("some completely unrecognised payment failure")
     assert cause == RootCause.UNKNOWN
     assert confidence <= 0.5
+
+
+def test_free_text_is_masked_before_it_reaches_gemini(monkeypatch):
+    from google import genai
+
+    seen = []
+
+    class FakeClient:
+        def __init__(self, api_key):
+            self.models = self
+
+        def generate_content(self, model, contents):
+            seen.append(contents)
+            return type("Response", (), {"text": "auth_abandoned"})()
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    cause, _, _ = llm_classify_free_text("OTP for 9876543210 was not entered")
+    assert cause == RootCause.AUTH_ABANDONED
+    assert "9876543210" not in seen[0] and "[number]" in seen[0]
