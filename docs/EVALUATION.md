@@ -81,7 +81,7 @@ READING THE RESULT
 ## 4. Limits
 
 1. `BASE_RECOVERY` and `UPLIFT` (`backstop/eval/generator.py`) are assumptions, not measured values.
-2. The planner and the simulator use the same cause-to-action table, so the benchmark cannot show that the table is right about real customers.
+2. The policy engine and the simulator use the same cause-to-action table, so the benchmark cannot show that the table is right about real customers.
 3. A rule-breaking action is assumed to work 40% as often as doing nothing, and an allowed but unsuitable one 80% as often.
 4. Retry-all's three retries are one outcome draw.
 5. Messages and violations are counted for treated cases only; the holdout is left alone in every strategy.

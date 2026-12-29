@@ -414,7 +414,7 @@ READING THE RESULT
 ### Why This Number Is Not the Whole Story
 
 - **The uplift is assumed.** The simulator says how much the right action helps for each failure cause (`UPLIFT` in `backstop/eval/generator.py`). At half that uplift Backstop recovers 24.3% against 16.7% for doing nothing; at zero uplift it gains nothing.
-- **The planner and the simulator share one cause-to-action table**, so Backstop picks actions the simulator rewards. What the benchmark tests is the policy cage, the execution path and message efficiency, not whether that table is right about real customers.
+- **The policy engine and the simulator share one cause-to-action table**, so Backstop only picks from actions the simulator rewards. What the benchmark tests is the policy cage, the execution path and message efficiency, not whether that table is right about real customers.
 - **The naive baseline carries an assumed penalty**: a rule-breaking retry works 40% as often as doing nothing. Without it, retry-all reaches 23.1%, still behind Backstop's 31.2%. Its three retries are modelled as one outcome.
 - **The holdout lift (+19.1 pp) is optimistic.** The 190 held-out cases happened to recover less than average. The same-case lift, +14.6 pp, is the fairer number.
 - **Next step for a real claim:** an A/B test on live failed payments, using the same 80/20 split.
